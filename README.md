@@ -12,3 +12,16 @@ Small TypeScript CLI that will simulate zombies on a wrapping grid with tests an
 - `npm start` — run the CLI entry via `tsx` (stub message until later phases)
 
 Implementation progress and verification commands live in [docs/phases.md](docs/phases.md).
+
+## Input format (parsing)
+
+The program expects **four logical lines** (see `parseSimulationInput` in [src/parse.ts](src/parse.ts)):
+
+1. **Grid size** `N` — positive decimal integer (`1 ≤ N ≤ 10_000`; constant `MAX_GRID_SIZE` in [src/parse.ts](src/parse.ts)).
+2. **Zombie start** — exactly one `(x,y)` token.
+3. **Creatures** — zero or more `(x,y)` tokens concatenated with no separators (line may be empty).
+4. **Moves** — characters `R`, `L`, `U`, `D` only (may be empty). The moves line is **trimmed** of leading/trailing spaces/tabs; interior whitespace is invalid.
+
+**Newlines:** `\r\n` / `\r` are normalized to `\n`. Only **horizontal** whitespace is trimmed at the very start/end of the file so empty creature/move lines are not lost. A single trailing newline after line 4 is ignored.
+
+**Validation:** Every coordinate must satisfy `0 ≤ x < N` and `0 ≤ y < N`. **Duplicate creature positions** on line 3 are rejected. The **zombie cannot start on a creature cell** (same coordinates as any creature).

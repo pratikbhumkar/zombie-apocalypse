@@ -45,3 +45,32 @@ Short log of completed steps and how to re-verify them.
 - Added [src/movement.test.ts](src/movement.test.ts): `N=4` wrap for `L` at `x=0` and `D` at `y=3`, immutability of `from` after `applyMove`, invalid token throws.
 
 **Verify:** `npm test`
+
+## Phase 2.1 — Parse grid size `N` (line 1)
+
+- Added [src/parse.ts](src/parse.ts) `parseGridSizeLine`: digits-only positive integer; throws on empty, non-numeric, zero, non-safe integers.
+- Tests in [src/parse.test.ts](src/parse.test.ts) exercise line 1 via full four-line `parseSimulationInput` payloads.
+
+**Verify:** `npm test`
+
+## Phase 2.2 — Zombie + creature `(x,y)` tokens (lines 2–3)
+
+- `parseZombieStartLine` — single `^\((\d+),(\d+)\)$` after trim.
+- `parseCreatureLine` — repeated tokens; full line must match concatenated tokens (malformed / partial rejects).
+- Tests cover valid zombie, creature chain order, empty creature line, bad zombie/creature lines.
+
+**Verify:** `npm test`
+
+## Phase 2.3 — Moves line (line 4)
+
+- `parseMovesLine` — trims the line; empty → no moves; any non-`R|L|U|D` character throws with line 4 context.
+
+**Verify:** `npm test`
+
+## Phase 2.4 — `parseSimulationInput` + bounds / duplicates / overlap
+
+- Public `parseSimulationInput(raw)` composes 2.1–2.3, then validates `N` cap (`MAX_GRID_SIZE`), in-bounds coordinates, **no duplicate creatures**, **no zombie on creature cell**.
+- End-to-end PDF-style fixture + CRLF / trailing newline coverage in tests.
+- README documents format, newline/trim policy, bounds, duplicates, overlap.
+
+**Verify:** `npm test`
