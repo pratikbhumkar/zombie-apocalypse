@@ -110,3 +110,24 @@ Short log of completed steps and how to re-verify them.
 - Tests cover remaining creatures layout and empty-move summary-only path.
 
 **Verify:** `npm test`
+
+## Phase 4.1a — `InputSource` adapters
+
+- [src/inputSource.ts](src/inputSource.ts): `InputSource.readAll()`, `StdinInputSource` (`readFileSync(0,'utf8')`, empty → `''`), `FileInputSource` (clear `ENOENT` / `EACCES` errors), `StringInputSource`.
+- [src/inputSource.test.ts](src/inputSource.test.ts): string + temp file + missing file. **Stdin** adapter not unit-tested (TTY/pipe); covered indirectly via CLI integration / manual `stdin` runs — see README.
+
+**Verify:** `npm test`
+
+## Phase 4.1b — CLI wiring
+
+- [src/cli.ts](src/cli.ts): `resolveCli`, `runPipeline(raw, logger)`, `main()` guarded so Vitest imports do not exit; `--help` / `-h` / `--version` before file path; file arg → `FileInputSource`, else `StdinInputSource`; parse/simulate errors → **stderr** + exit **1**; success exit **0**.
+- [src/cli.test.ts](src/cli.test.ts): resolve rules + `runPipeline` with collector + help text smoke.
+- [fixtures/pdf-example.txt](fixtures/pdf-example.txt) for manual `npm start fixtures/pdf-example.txt`.
+
+**Verify:** `npm test`
+
+## Phase 4.2 — PDF golden test
+
+- [src/golden.test.ts](src/golden.test.ts): `StringInputSource` + `runPipeline` + `CollectingSimulationLogger`; expected trace is the **actual** simulator output for the PDF four-line input (no trailing newline after the last line in `getOutput()`).
+
+**Verify:** `npm test`

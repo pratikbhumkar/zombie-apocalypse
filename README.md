@@ -9,7 +9,7 @@ Small TypeScript CLI that will simulate zombies on a wrapping grid with tests an
 - `npm install` — install dependencies
 - `npm test` — run Vitest once (`vitest run`, deterministic for CI)
 - `npm run build` — compile `src/` to `dist/` with TypeScript
-- `npm start` — run the CLI entry via `tsx` (stub message until later phases)
+- `npm start` — run the CLI via `tsx` ([src/cli.ts](src/cli.ts)): stdin **or** optional file path argument
 
 Implementation progress and verification commands live in [docs/phases.md](docs/phases.md).
 
@@ -29,3 +29,22 @@ The program expects **four logical lines** (see `parseSimulationInput` in [src/p
 ## Simulation (core)
 
 Running a scenario is **`simulate(input, logger)`** in [src/simulate.ts](src/simulate.ts): immutable **`SimulationState`**, torus steps via **`applyMove`**, FIFO zombie queue, infections enqueue new ids at the tail. All spec-formatted lines go through **`SimulationLogger.writeLine`** ([src/logger.ts](src/logger.ts)); tests use **`CollectingSimulationLogger`**. **`ZombieFactory.spawn`** in [src/zombieFactory.ts](src/zombieFactory.ts) is the only way to create **`Zombie`** instances (including id `0`). Line text is built in [src/simulationFormat.ts](src/simulationFormat.ts) so templates are not duplicated in the runner.
+
+## CLI & input (`InputSource`)
+
+Raw problem text is read through the **`InputSource`** adapter ([src/inputSource.ts](src/inputSource.ts)): **`StdinInputSource`** (default), **`FileInputSource`** (`argv[2]` path), or **`StringInputSource`** (tests / golden). The CLI runs **`runPipeline`**: `parseSimulationInput` → **`simulate(..., new ConsoleSimulationLogger())`**. Move / infection / summary lines never use ad-hoc `console.log` in the CLI—only the logger writes to **stdout**.
+
+**How to run**
+
+- **Stdin:** `npm start < fixtures/pdf-example.txt` or `cat input.txt | npm start`
+- **File:** `npm start fixtures/pdf-example.txt` (or `npm start -- ./input.txt` if npm would otherwise swallow flags)
+- **Help:** `npm start -- --help` or `node --import tsx src/cli.ts -h` → usage on **stdout**, exit **0**
+
+**Streams & exit codes**
+
+- **stdout:** simulation output (and `--help` / `--version` text)
+- **stderr:** parse errors, missing file (`ENOENT` / `EACCES`), and other failures
+- **0** — success (simulation finished, or help/version)
+- **1** — user/input error (bad parse, I/O error reading the file)
+
+The PDF-shaped golden output is asserted in [src/golden.test.ts](src/golden.test.ts) using **`StringInputSource`** + **`CollectingSimulationLogger`** (no subprocess).
