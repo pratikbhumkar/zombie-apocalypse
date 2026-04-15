@@ -19,7 +19,9 @@ Examples:
 
 Exit codes:
   0  success (--help, --version, or simulation completed)
-  1  parse error, missing file, or unreadable input
+  1  parse error, missing file, unreadable input, or file larger than 1 MiB
+
+Input files are capped at 1 MiB by default (see FileInputSource).
 `;
 
 /**

@@ -16,6 +16,10 @@ describe('Phase 4.1b — CLI helpers', () => {
     expect(resolveCli(['node', 'cli.js', '--version'])).toEqual({ mode: 'version' });
   });
 
+  it('resolveCli maps -V to version mode', () => {
+    expect(resolveCli(['node', 'cli.js', '-V'])).toEqual({ mode: 'version' });
+  });
+
   it('resolveCli uses stdin when no file argument', () => {
     const r = resolveCli(['node', 'cli.js']);
     expect(r).toEqual({ mode: 'run', source: expect.any(StdinInputSource) });
@@ -36,5 +40,11 @@ describe('Phase 4.1b — CLI helpers', () => {
   it('CLI_HELP_TEXT mentions stdin and file usage', () => {
     expect(CLI_HELP_TEXT.toLowerCase()).toMatch(/stdin/);
     expect(CLI_HELP_TEXT).toMatch(/\.txt/);
+  });
+
+  it('runPipeline throws when parseSimulationInput rejects input', () => {
+    const raw = ['2', '(5,0)', '', ''].join('\n');
+    const logger = new CollectingSimulationLogger();
+    expect(() => runPipeline(raw, logger)).toThrow(/line 2/i);
   });
 });

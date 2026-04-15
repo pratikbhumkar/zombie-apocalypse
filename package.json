@@ -5,6 +5,9 @@
   "description": "TypeScript CLI simulation for a zombie apocalypse on a toroidal grid (take-home scaffold).",
   "license": "UNLICENSED",
   "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "test": "vitest run",
     "build": "tsc -p tsconfig.json",

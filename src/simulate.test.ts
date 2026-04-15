@@ -52,6 +52,20 @@ describe('Phase 3.3 — queue + full move string per zombie', () => {
   });
 });
 
+describe('Phase 5.2d — N=1 torus edge', () => {
+  it('keeps zombie on cell when grid is 1x1 and move wraps to same coordinate', () => {
+    const input = parseSimulationInput(fourLines('1', '(0,0)', '', 'R'));
+    const logger = new CollectingSimulationLogger();
+    simulate(input, logger);
+    expect(logger.getLines()).toEqual([
+      'zombie 0 moved to (0,0)',
+      `zombies' positions:`,
+      '(0,0)',
+      `creatures' positions: none`,
+    ]);
+  });
+});
+
 describe('Phase 3.4 — simulate + final summary', () => {
   it('prints summary with remaining creatures on two lines', () => {
     const input = parseSimulationInput(fourLines('3', '(0,0)', '(2,1)', ''));

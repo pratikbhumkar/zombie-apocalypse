@@ -131,3 +131,51 @@ Short log of completed steps and how to re-verify them.
 - [src/golden.test.ts](src/golden.test.ts): `StringInputSource` + `runPipeline` + `CollectingSimulationLogger`; expected trace is the **actual** simulator output for the PDF four-line input (no trailing newline after the last line in `getOutput()`).
 
 **Verify:** `npm test`
+
+## Phase 5.1 — README + submission narrative
+
+- Rewrote [README.md](README.md): runbook, input format, architecture (Strategy / Adapter / Logger / Factory / immutability), **SOLID** table, highlight, testing layout + golden pointer, **AI disclosure + prompt history**, private submit note, stretch tooling explicitly **skipped**.
+- `.gitignore` extended with `coverage/` and `*.tsbuildinfo`; `generated-with-ai` retained for AI-assisted marker convention.
+
+**Verify:** `npm test` and `npm run build`
+
+## Phase 5.2a — CLI contract (spot-check)
+
+- Confirmed [src/cli.ts](src/cli.ts): `--help` / `-h`, `--version` / `-V`, stdout vs stderr split, exit **0** / **1**; help text mentions **1 MiB** file cap; README matches behavior.
+
+**Verify:** `npm test`
+
+## Phase 5.2b — Input limits
+
+- [src/parse.ts](src/parse.ts): existing **`MAX_GRID_SIZE`** cap on `N` (documented in README).
+- [src/inputSource.ts](src/inputSource.ts): **`DEFAULT_MAX_INPUT_FILE_BYTES`** (1 MiB) enforced via `statSync` before `readFileSync`; optional `{ maxBytes }` for tests.
+
+**Verify:** `npm test`
+
+## Phase 5.2c — Lockfile + engines
+
+- [package.json](package.json): **`"engines": { "node": ">=20" }`** aligned with README prerequisites.
+- **`package-lock.json`** remains committed for reproducible installs.
+
+**Verify:** `npm test`
+
+## Phase 5.2d — Edge tests beyond golden
+
+- [src/inputSource.test.ts](src/inputSource.test.ts): file larger than `maxBytes` rejects with **too large** message.
+- [src/cli.test.ts](src/cli.test.ts): **`-V`**, `runPipeline` throws on OOB zombie parse.
+- [src/simulate.test.ts](src/simulate.test.ts): **`N=1`** torus wrap (single cell, move `R` stays at `(0,0)`).
+- **Stdin** end-to-end remains **manual** (TTY/pipe); see README + Phase 4.1a note.
+
+**Verify:** `npm test`
+
+## Phase 5.2e — Production considerations (README)
+
+- README subsection: limits (`N`, file size), streams, exit codes, Node version, lockfile, **skipped** ESLint/Prettier/CI/audit stretch.
+
+**Verify:** `npm test`
+
+## Phase 5.2 stretch — intentionally skipped
+
+- No ESLint/Prettier scripts, no GitHub Actions workflow, no automated `npm audit` gate—documented in README as out of scope for this take-home.
+
+**Verify:** `npm test`

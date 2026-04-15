@@ -27,4 +27,16 @@ describe('Phase 4.1a — InputSource', () => {
     const missing = join(tmpdir(), `missing-${Date.now()}.txt`);
     expect(() => new FileInputSource(missing).readAll()).toThrow(/not found/i);
   });
+
+  it('FileInputSource rejects files larger than configured maxBytes', () => {
+    const dir = join(tmpdir(), `za-big-${Date.now()}`);
+    mkdirSync(dir, { recursive: true });
+    const filePath = join(dir, 'big.txt');
+    writeFileSync(filePath, 'x'.repeat(40), 'utf8');
+    try {
+      expect(() => new FileInputSource(filePath, { maxBytes: 20 }).readAll()).toThrow(/too large/i);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
