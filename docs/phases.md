@@ -12,7 +12,6 @@ Short log of completed steps and how to re-verify them.
 ## Phase 0.2 — package.json
 
 - Added `package.json` with `name`, `version`, `private`, `license`, `type: module`, and scripts: `test`, `build`, `start`.
-- `engines.node` set to `>=20` for a clear local/CI baseline.
 
 **Verify:** `npm install` (after lockfile exists, `npm ci` is valid in clean CI)
 
@@ -31,3 +30,18 @@ Short log of completed steps and how to re-verify them.
 - `.gitignore` and README stub added; `.gitignore` includes `generated-with-ai` (AI-assisted marker).
 
 **Verify:** `npm test` (must exit 0, all green)
+
+## Phase 1.1 — Immutable `Pos` + `MoveToken`
+
+- Added [src/types.ts](src/types.ts): `Pos` (`readonly` axes), `MoveToken` union, `pos()` factory returning `Object.freeze` snapshots.
+- JSDoc documents torus axes: `(0,0)` top-left, `R`/`L` on **x**, **U ⇒ y − 1**, **D ⇒ y + 1** (matches PDF-style tracing).
+- Added [src/types.test.ts](src/types.test.ts): asserts `pos()` values and shallow freeze (small gate before strategy tests).
+
+**Verify:** `npm test`
+
+## Phase 1.2 — MovementStrategy registry + `applyMove`
+
+- Added [src/movement.ts](src/movement.ts): private `wrap()` (torus math only here), four **Strategy** const objects, frozen `MOVEMENT_STRATEGIES` `Record<MoveToken, MovementStrategy>`, `applyMove(from, token, gridSize)` with runtime token validation (**throws** `Invalid move token` on bad `token` — no `MoveStrategyFactory`).
+- Added [src/movement.test.ts](src/movement.test.ts): `N=4` wrap for `L` at `x=0` and `D` at `y=3`, immutability of `from` after `applyMove`, invalid token throws.
+
+**Verify:** `npm test`
