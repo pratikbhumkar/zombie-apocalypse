@@ -74,3 +74,39 @@ Short log of completed steps and how to re-verify them.
 - README documents format, newline/trim policy, bounds, duplicates, overlap.
 
 **Verify:** `npm test`
+
+## Phase 3.0 — `SimulationLogger`
+
+- Added [src/logger.ts](src/logger.ts): `SimulationLogger` port with `writeLine(line)`, `ConsoleSimulationLogger` (`stdout` + newline), `CollectingSimulationLogger` with `getLines()` / `getOutput()`.
+- [src/logger.test.ts](src/logger.test.ts) asserts collector ordering.
+
+**Verify:** `npm test`
+
+## Phase 3.1 — `ZombieFactory` + initial `SimulationState` + first move
+
+- [src/zombieFactory.ts](src/zombieFactory.ts): `Zombie` + `ZombieFactory.spawn(id, pos)` (only construction path).
+- [src/simulate.ts](src/simulate.ts): `SimulationState`, `createInitialState`, `runOneZombieFullTurn` (dequeue + full move list for one zombie), move logs via `logger.writeLine` + [src/simulationFormat.ts](src/simulationFormat.ts).
+- Tests: one zombie, one `R`, expected position + log line.
+
+**Verify:** `npm test`
+
+## Phase 3.2 — Infection
+
+- On creature cell: remove key, infection log, `ZombieFactory.spawn`, map update, append id to queue tail, bump `nextZombieId`.
+- Tests: `(0,0)` + creature `(1,0)` + `R` → move + infection lines, queue `[1]`, two zombies in map.
+
+**Verify:** `npm test`
+
+## Phase 3.3 — Full queue + move string per zombie
+
+- `simulate` loop drains FIFO queue; each zombie runs the entire `input.moves` sequence; immutable `Map` / `Set` / queue copies.
+- Integration test smaller than PDF: infection then second zombie moves, expected full `getLines()` including summary.
+
+**Verify:** `npm test`
+
+## Phase 3.4 — `simulate` + final summary
+
+- `simulate(input, logger)` returns `void`; final block uses `formatFinalSummaryLines` → three or four lines (`creatures' positions: none` vs header + body).
+- Tests cover remaining creatures layout and empty-move summary-only path.
+
+**Verify:** `npm test`

@@ -25,3 +25,7 @@ The program expects **four logical lines** (see `parseSimulationInput` in [src/p
 **Newlines:** `\r\n` / `\r` are normalized to `\n`. Only **horizontal** whitespace is trimmed at the very start/end of the file so empty creature/move lines are not lost. A single trailing newline after line 4 is ignored.
 
 **Validation:** Every coordinate must satisfy `0 ≤ x < N` and `0 ≤ y < N`. **Duplicate creature positions** on line 3 are rejected. The **zombie cannot start on a creature cell** (same coordinates as any creature).
+
+## Simulation (core)
+
+Running a scenario is **`simulate(input, logger)`** in [src/simulate.ts](src/simulate.ts): immutable **`SimulationState`**, torus steps via **`applyMove`**, FIFO zombie queue, infections enqueue new ids at the tail. All spec-formatted lines go through **`SimulationLogger.writeLine`** ([src/logger.ts](src/logger.ts)); tests use **`CollectingSimulationLogger`**. **`ZombieFactory.spawn`** in [src/zombieFactory.ts](src/zombieFactory.ts) is the only way to create **`Zombie`** instances (including id `0`). Line text is built in [src/simulationFormat.ts](src/simulationFormat.ts) so templates are not duplicated in the runner.
