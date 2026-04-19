@@ -26,49 +26,55 @@ npm run build
 
 ## Run the CLI
 
-The entry is **`npm start`** → `node --import tsx src/cli.ts` ([src/cli.ts](src/cli.ts)).
+The entry is **`npm start`** → `node --import tsx src/app/entrypoint.ts` ([src/app/entrypoint.ts](src/app/entrypoint.ts)).
 
-**Stdin (default):**
+**Interactive (default when run in a terminal with no args):**
 
 ```bash
-npm start < fixtures/pdf-example.txt
-cat fixtures/pdf-example.txt | npm start
+npm start
+```
+
+**Text via stdin pipe/redirection (non-TTY):**
+
+```bash
+npm start < fixtures/reference-example.txt
+cat fixtures/reference-example.txt | npm start
 ```
 
 **File path (first argument):**
 
 ```bash
-npm start fixtures/pdf-example.txt
-node --import tsx src/cli.ts fixtures/pdf-example.txt
+npm start fixtures/reference-example.txt
+node --import tsx src/app/entrypoint.ts fixtures/reference-example.txt
 ```
 
-**Help / version (stdout, exit 0):**
+**JSON file path (first argument ends with `.json`):**
 
 ```bash
-npm start -- --help
-npm start -- --version
-node --import tsx src/cli.ts -h
+npm start input.json
 ```
+
+When the first argument is a **file path**, the CLI also writes a sibling **`output.txt`** (text input) or **`output.json`** (`.json` input) next to that file, containing the same payload as stdout.
 
 **Streams**
 
-- **stdout:** simulation output (and `--help` / `--version` text).
-- **stderr:** parse failures, missing/unreadable files, oversized file, and other user-facing errors.
+- **stdout:** simulation output (plain text or JSON, depending on input).
+- **stderr:** parse failures, missing/unreadable files, oversized file, unknown flags, and other user-facing errors.
 
 **Exit codes**
 
 | Code | Meaning |
 | ---: | --- |
-| **0** | Success: help, version, or simulation completed. |
+| **0** | Success: simulation completed. |
 | **1** | User/input error: bad parse, I/O error, file larger than **1 MiB** (see Production considerations). |
 
-Spec lines (moves, infections, summary) are **only** emitted through **`ConsoleSimulationLogger`** → stdout—**no** ad-hoc `console.log` for those lines in the CLI.
+Plain-text spec lines (moves, infections, summary) go to **stdout** via output sink adapters—**no** ad-hoc `console.log` for those lines.
 
 ---
 
 ## Input format (four lines)
 
-Parsed by **`parseSimulationInput`** in [src/parse.ts](src/parse.ts):
+Parsed by **`parseSimulationInput`** in [src/features/parsing/parse.ts](src/features/parsing/parse.ts) (syntax in [`parseDraft.ts`](src/features/parsing/parseDraft.ts), rules in [`validateSimulationInput.ts`](src/features/parsing/validateSimulationInput.ts)):
 
 1. **Grid size `N`** — positive integer, **`1 ≤ N ≤ MAX_GRID_SIZE`** (10_000).
 2. **Zombie start** — exactly one `(x,y)` token.
@@ -89,39 +95,53 @@ Parsed by **`parseSimulationInput`** in [src/parse.ts](src/parse.ts):
 
 ### Strategy — movement on the torus
 
-[movement.ts](src/movement.ts) defines **`MovementStrategy`**, four direction implementations, and a frozen **`MOVEMENT_STRATEGIES`** `Record<MoveToken, MovementStrategy>`. **`applyMove`** selects a strategy by token—**no** separate move factory.
+[movement.ts](src/features/simulation/movement.ts) defines **`MovementStrategy`**, four direction implementations, and a frozen **`MOVEMENT_STRATEGIES`** `Record<MoveToken, MovementStrategy>`. **`applyMove`** selects a strategy by token—**no** separate move factory.
 
 ### Adapter — input channels
 
-[inputSource.ts](src/inputSource.ts) defines **`InputSource.readAll()`**. **`StdinInputSource`**, **`FileInputSource`**, and **`StringInputSource`** (tests / golden) swap how raw text is obtained without changing parse/simulate signatures.
+[inputProcessor.ts](src/features/input/inputProcessor.ts) defines **`InputProcessor.processInput()`**. Concrete processors (`TextInputProcessor`, `StdinTextInputProcessor`, `StringInputProcessor`, `JsonInputProcessor`, and `InteractiveInputProcessor`) live in focused files under `src/features/input` and normalize to the same parser-ready four-line text before calling `parseSimulationInput`.
+
+Use [src/features/input/index.ts](src/features/input/index.ts) as the grouped import surface for input adapters.
+
+### Adapter — output format + sinks
+
+[outputProcessor.ts](src/features/output/outputProcessor.ts) defines format adapters (`PlainTextOutputProcessor`, `JsonOutputProcessor`) that render a `SimulationResult` string. Output destinations are sink adapters under `src/features/output`: `ConsoleOutputSink`, `FileOutputSink`, and `StringOutputSink`.
 
 ### SimulationLogger — output port
 
-[logger.ts](src/logger.ts): **`SimulationLogger.writeLine`**. **`ConsoleSimulationLogger`** writes to **stdout**; **`CollectingSimulationLogger`** buffers lines for tests (e.g. [golden.test.ts](src/golden.test.ts)).
+[shared/logger.ts](src/shared/logger.ts): **`SimulationLogger.writeLine`**. **`ConsoleSimulationLogger`** writes to **stdout**; **`CollectingSimulationLogger`** buffers lines for focused simulation tests.
 
 ### Factory — zombies only
 
-[zombieFactory.ts](src/zombieFactory.ts): **`ZombieFactory.spawn(id, pos)`** is the **only** supported way to construct **`Zombie`** instances, including id **`0`** at bootstrap.
+[zombieFactory.ts](src/features/simulation/zombieFactory.ts): **`ZombieFactory.spawn(id, pos)`** is the **only** supported way to construct **`Zombie`** instances, including id **`0`** at bootstrap.
 
 ### Immutability
 
-[simulate.ts](src/simulate.ts): **`SimulationState`** transitions return **new** maps / sets / queues; **`runOneZombieFullTurn`** does not mutate a state object held by callers.
+[simulate.ts](src/features/simulation/simulate.ts): **`SimulationState`** transitions return **new** maps / sets / queues; **`runOneZombieFullTurn`** does not mutate a state object held by callers.
+
+### Folder layout (bulletproof-inspired for CLI)
+
+- **`src/app`**: application entrypoints/wiring (`entrypoint.ts`, `main.ts`, `commandArgs.ts`, `appWiring.ts`)
+- **`src/features/input`**: input processors + normalization surface
+- **`src/features/parsing`**: parser feature surface
+- **`src/features/simulation`**: simulation feature surface
+- **`src/shared`**: cross-cutting shared modules (logger)
 
 ### SOLID (where to look)
 
 | Letter | How it shows up here |
 | --- | --- |
-| **S** | **S**ingle-purpose modules: `parse.ts` (parse only), `simulate.ts` (run only), `movement.ts` (geometry only), `inputSource.ts` (read bytes only), `logger.ts` (emit lines only), `cli.ts` (argv + wiring only). |
-| **O** | **O**pen for extension: new move token → new `MovementStrategy` + registry entry; new input channel → new `InputSource` without changing `simulate`. |
-| **L** | **L**iskov: `Stdin` / `File` / `String` sources are interchangeable behind `InputSource`; console vs collecting loggers behind `SimulationLogger`. |
-| **I** | **I**nterface segregation: small `InputSource` and `SimulationLogger` ports instead of one “god” I/O interface. |
-| **D** | **D**ependency inversion: simulation depends on **`SimulationLogger`**, not `console`; CLI depends on **`InputSource`**, not inline `readFileSync` at the top level. |
+| **S** | **S**ingle-purpose modules: `features/parsing/parseDraft.ts` (four-line syntax), `features/parsing/validateSimulationInput.ts` (bounds / duplicates / layout), `features/parsing/parse.ts` (compose + freeze), `features/simulation/simulate.ts` (run only), `features/simulation/movement.ts` (geometry only), `features/input/inputProcessor.ts` (input normalization only), `features/output/outputProcessor.ts` (formatting only), `features/output/*OutputSink.ts` (destinations only), `app/commandArgs.ts` (argv parsing), `app/appWiring.ts` (wiring), `app/main.ts` (orchestration), `app/entrypoint.ts` (bootstrap). |
+| **O** | **O**pen for extension: new move token → new `MovementStrategy` + registry entry; new input channel → new `InputProcessor` without changing `parse`/`simulate`. |
+| **L** | **L**iskov: `Text` / `String` / `JSON` / `Interactive` processors are interchangeable behind `InputProcessor`; console vs collecting loggers behind `SimulationLogger`. |
+| **I** | **I**nterface segregation: small `InputProcessor` and `SimulationLogger` ports instead of one “god” I/O interface. |
+| **D** | **D**ependency inversion: simulation depends on **`SimulationLogger`**, not `console`; CLI depends on **`InputProcessor`** and **output format/sink interfaces**, not inline source-specific code. |
 
 ---
 
 ## Highlight
 
-The combination of **immutable `SimulationState`**, a **narrow logger port**, and a **PDF-shaped golden test** ([golden.test.ts](src/golden.test.ts)) gives a clear story: the same **`runPipeline`** path powers the CLI and tests, output stays deterministic, and refactors have to keep the contract honest.
+The combination of **immutable `SimulationState`**, a **narrow logger port**, and a focused end-to-end test ([endToEnd.test.ts](src/integration/endToEnd.test.ts)) keeps the contract explicit: parser + simulator + plain-text formatter produce deterministic output for the same input.
 
 ---
 
@@ -129,7 +149,13 @@ The combination of **immutable `SimulationState`**, a **narrow logger port**, an
 
 - Tests live as **`*.test.ts`** next to the code under **`src/`** (Vitest `include`: `src/**/*.test.ts`).
 - Each phase in [docs/phases.md](docs/phases.md) ends with **`Verify: npm test`** (and **`npm run build`** where noted).
-- **Golden:** [src/golden.test.ts](src/golden.test.ts) — full PDF four-line input via **`StringInputSource`** + **`CollectingSimulationLogger`** + **`runPipeline`**; expected string is the **actual** trace produced by this codebase (no subprocess).
+- **End-to-end:** [src/integration/endToEnd.test.ts](src/integration/endToEnd.test.ts) — full example four-line input via **`StringInputProcessor`** + **`renderPipelineOutput(..., new PlainTextOutputProcessor())`**; expected string is asserted as a black-box plain-text contract.
+- Input adapter tests are explicit per processor:
+  - [src/features/input/stringInputProcessor.test.ts](src/features/input/stringInputProcessor.test.ts)
+  - [src/features/input/textInputProcessor.test.ts](src/features/input/textInputProcessor.test.ts)
+  - [src/features/input/jsonInputProcessor.test.ts](src/features/input/jsonInputProcessor.test.ts)
+  - [src/features/input/stdinTextInputProcessor.test.ts](src/features/input/stdinTextInputProcessor.test.ts)
+  - [src/features/input/interactiveInputProcessor.test.ts](src/features/input/interactiveInputProcessor.test.ts)
 
 ---
 
@@ -143,7 +169,7 @@ This submission was developed with **Cursor + AI assistance** for scaffolding, r
 - Phase 1 — Toroidal movement: immutable `Pos`, `MoveToken`, `MovementStrategy` registry, `applyMove`, tests.
 - Phase 2 — Parse: incremental `parseSimulationInput`, bounds, duplicates, zombie/creature overlap, `parse.test.ts`.
 - Phase 3 — `SimulationLogger`, `ZombieFactory`, immutable `SimulationState`, `simulate`, integration tests.
-- Phase 4 — `InputSource` adapters, CLI (`runPipeline`, help/version/exit codes), PDF golden test.
+- Phase 4 — input adapters, CLI split (`appWiring`, `pipeline`, `main`, bootstrap `entrypoint`), end-to-end output test.
 - Phase 5 — Submission README, production bar (`engines`, file size cap, edge tests), `docs/phases.md` wrap-up.
 
 The workspace rule **`.gitignore` includes `generated-with-ai`** to mark AI-assisted work when that convention is used.
@@ -159,7 +185,7 @@ Treat as a **private** take-home: submit as a **private repository** or **zip**�
 ## Production considerations
 
 - **Node:** `>=20` in `package.json` `engines`; CI/local should match.
-- **Limits:** **`MAX_GRID_SIZE`** (10_000) on `N`; **`FileInputSource`** rejects files **> 1 MiB** by default ([inputSource.ts](src/inputSource.ts)).
+- **Limits:** **`MAX_GRID_SIZE`** (10_000) on `N`; **`TextInputProcessor`** / **`JsonInputProcessor`** reject files **> 1 MiB** by default ([inputProcessor.ts](src/features/input/inputProcessor.ts), [jsonInputProcessor.ts](src/features/input/jsonInputProcessor.ts)).
 - **Streams / exit codes:** documented above; errors never masquerade as simulation lines on stdout.
 - **Lockfile:** `package-lock.json` is committed for reproducible installs (`npm ci` in CI).
 - **Next steps (not done):** optional **`--json`** summary flag; stricter path sandboxing; **`npm audit`** / Dependabot; **ESLint + Prettier** + a tiny **GitHub Actions** workflow (`npm ci && npm test && npm run lint`)—**intentionally skipped here** to keep scope small; add when shipping beyond a take-home.

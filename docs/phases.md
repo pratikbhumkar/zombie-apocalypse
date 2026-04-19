@@ -2,6 +2,8 @@
 
 Short log of completed steps and how to re-verify them.
 
+> Note: early phase entries were recorded before the folder refactor and may mention legacy flat `src/*` paths. Current implementation lives under `src/app`, `src/features`, and `src/shared`.
+
 ## Phase 0.1 — Repo sanity
 
 - Confirmed workspace root: `/Users/pratikbhumkar/Projects/zombie-apocalypse`.
@@ -34,7 +36,7 @@ Short log of completed steps and how to re-verify them.
 ## Phase 1.1 — Immutable `Pos` + `MoveToken`
 
 - Added [src/types.ts](src/types.ts): `Pos` (`readonly` axes), `MoveToken` union, `pos()` factory returning `Object.freeze` snapshots.
-- JSDoc documents torus axes: `(0,0)` top-left, `R`/`L` on **x**, **U ⇒ y − 1**, **D ⇒ y + 1** (matches PDF-style tracing).
+- JSDoc documents torus axes: `(0,0)` top-left, `R`/`L` on **x**, **U ⇒ y − 1**, **D ⇒ y + 1** (matches reference example tracing).
 - Added [src/types.test.ts](src/types.test.ts): asserts `pos()` values and shallow freeze (small gate before strategy tests).
 
 **Verify:** `npm test`
@@ -69,8 +71,8 @@ Short log of completed steps and how to re-verify them.
 
 ## Phase 2.4 — `parseSimulationInput` + bounds / duplicates / overlap
 
-- Public `parseSimulationInput(raw)` composes 2.1–2.3, then validates `N` cap (`MAX_GRID_SIZE`), in-bounds coordinates, **no duplicate creatures**, **no zombie on creature cell**.
-- End-to-end PDF-style fixture + CRLF / trailing newline coverage in tests.
+- Public `parseSimulationInput(raw)` composes syntax (`parseDraftFromRawText` in `parseDraft.ts`) with semantic checks (`validateSimulationInput.ts`), then freezes; `MAX_GRID_SIZE`, in-bounds coordinates, **no duplicate creatures**, **no zombie on creature cell**.
+- End-to-end reference fixture + CRLF / trailing newline coverage in tests.
 - README documents format, newline/trim policy, bounds, duplicates, overlap.
 
 **Verify:** `npm test`
@@ -100,7 +102,7 @@ Short log of completed steps and how to re-verify them.
 ## Phase 3.3 — Full queue + move string per zombie
 
 - `simulate` loop drains FIFO queue; each zombie runs the entire `input.moves` sequence; immutable `Map` / `Set` / queue copies.
-- Integration test smaller than PDF: infection then second zombie moves, expected full `getLines()` including summary.
+- Integration test smaller than reference example: infection then second zombie moves, expected full `getLines()` including summary.
 
 **Verify:** `npm test`
 
@@ -120,15 +122,19 @@ Short log of completed steps and how to re-verify them.
 
 ## Phase 4.1b — CLI wiring
 
-- [src/cli.ts](src/cli.ts): `resolveCli`, `runPipeline(raw, logger)`, `main()` guarded so Vitest imports do not exit; `--help` / `-h` / `--version` before file path; file arg → `FileInputSource`, else `StdinInputSource`; parse/simulate errors → **stderr** + exit **1**; success exit **0**.
-- [src/cli.test.ts](src/cli.test.ts): resolve rules + `runPipeline` with collector + help text smoke.
-- [fixtures/pdf-example.txt](fixtures/pdf-example.txt) for manual `npm start fixtures/pdf-example.txt`.
+- [src/app/entrypoint.ts](src/app/entrypoint.ts): thin bootstrap only (`isLaunchedAsCli` guard + `main(argv)` call).
+- [src/app/appWiring.ts](src/app/appWiring.ts): `wireCliFromArgv` and sink/processor selection.
+- [src/app/pipeline.ts](src/app/pipeline.ts): `renderPipelineOutput(raw, outputProcessor)`.
+- [src/app/main.ts](src/app/main.ts): explicit output dispatch (`ConsoleOutputSink` always + optional `FileOutputSink`), parse/simulate error handling, exit code mapping.
+- [src/app/appWiring.test.ts](src/app/appWiring.test.ts): `wireCliFromArgv` rules + sink wiring assertions.
+- [src/app/pipeline.test.ts](src/app/pipeline.test.ts): `renderPipelineOutput` parse failure and JSON rendering assertions.
+- [fixtures/reference-example.txt](fixtures/reference-example.txt) for manual `npm start fixtures/reference-example.txt`.
 
 **Verify:** `npm test`
 
-## Phase 4.2 — PDF golden test
+## Phase 4.2 — End-to-end output test
 
-- [src/golden.test.ts](src/golden.test.ts): `StringInputSource` + `runPipeline` + `CollectingSimulationLogger`; expected trace is the **actual** simulator output for the PDF four-line input (no trailing newline after the last line in `getOutput()`).
+- [src/integration/endToEnd.test.ts](src/integration/endToEnd.test.ts): `StringInputProcessor` + `renderPipelineOutput(..., new PlainTextOutputProcessor())`; expected trace is asserted as plain-text contract for the reference four-line input.
 
 **Verify:** `npm test`
 
@@ -141,7 +147,7 @@ Short log of completed steps and how to re-verify them.
 
 ## Phase 5.2a — CLI contract (spot-check)
 
-- Confirmed [src/cli.ts](src/cli.ts): `--help` / `-h`, `--version` / `-V`, stdout vs stderr split, exit **0** / **1**; help text mentions **1 MiB** file cap; README matches behavior.
+- Confirmed [src/app/entrypoint.ts](src/app/entrypoint.ts): stdout vs stderr split, exit **0** / **1**; README documents **1 MiB** file cap.
 
 **Verify:** `npm test`
 
