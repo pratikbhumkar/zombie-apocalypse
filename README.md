@@ -1,6 +1,6 @@
 # Zombie Apocalypse (CLI)
 
-**One line:** A **Node.js 20+** TypeScript CLI that reads a four-line problem description (stdin or file), simulates zombies on an **N×N toroidal grid** with a **FIFO infection queue**, and prints move / infection / summary lines to **stdout**—errors to **stderr**.
+**One line:** A **Node.js 20+** TypeScript CLI that reads a four-line problem description (stdin or file) or JSON, simulates zombies on an **N×N toroidal grid** with a **FIFO infection queue**, and writes a **plain-text spec** or **JSON positions** result. **Plain text:** step logs go to **stdout**. **JSON:** step logs go to **stderr** so **stdout** stays a single JSON document. **Errors** always go to **stderr**.
 
 ---
 
@@ -26,7 +26,23 @@ npm run build
 
 ## Run the CLI
 
-The entry is **`npm start`** → `node --import tsx src/app/entrypoint.ts` ([src/app/entrypoint.ts](src/app/entrypoint.ts)).
+Run from the **repository root** so relative paths like `reference-example.txt` and `input.json` resolve as expected.
+
+### Quick start
+
+1. `npm install`
+2. (Optional) `npm test`
+3. `npm start` — or one of the modes below
+
+The npm script is **`npm start`** → `node --import tsx src/app/entrypoint.ts` ([src/app/entrypoint.ts](src/app/entrypoint.ts)). Same entry with an explicit path:
+
+```bash
+node --import tsx src/app/entrypoint.ts
+```
+
+**Output format** is inferred from the first positional argument when you pass a file: if it ends with **`.json`**, the CLI uses **JSON output**; otherwise **plain text**. Interactive and stdin runs use **plain text** unless you change wiring.
+
+### Modes
 
 **Interactive (default when run in a terminal with no args):**
 
@@ -34,41 +50,74 @@ The entry is **`npm start`** → `node --import tsx src/app/entrypoint.ts` ([src
 npm start
 ```
 
-**Text via stdin pipe/redirection (non-TTY):**
+**Plain text via stdin (non-TTY — pipe or redirect):**
 
 ```bash
-npm start < fixtures/reference-example.txt
-cat fixtures/reference-example.txt | npm start
+npm start < reference-example.txt
+cat reference-example.txt | npm start
 ```
 
-**File path (first argument):**
+**Plain text file (first argument is a path to a non-`.json` file):**
 
 ```bash
-npm start fixtures/reference-example.txt
-node --import tsx src/app/entrypoint.ts fixtures/reference-example.txt
+npm start reference-example.txt
+node --import tsx src/app/entrypoint.ts reference-example.txt
 ```
 
-**JSON file path (first argument ends with `.json`):**
+**JSON file (first argument ends with `.json`):**
 
 ```bash
 npm start input.json
 ```
 
-When the first argument is a **file path**, the CLI also writes a sibling **`output.txt`** (text input) or **`output.json`** (`.json` input) next to that file, containing the same payload as stdout.
+### What you see on the console (stdout vs stderr)
 
-**Streams**
+Simulation builds a typed **`SimulationResult`** in memory, then formats it. **Step-by-step** lines (moves, infections, summary) are emitted through **`SimulationLogger`** during that run; **final** output is a separate formatted string (plain or JSON).
 
-- **stdout:** simulation output (plain text or JSON, depending on input).
-- **stderr:** parse failures, missing/unreadable files, oversized file, unknown flags, and other user-facing errors.
+| Mode | Step logs (moves, infections, summary) | Final result on stdout |
+| --- | --- | --- |
+| **Plain text** | **stdout** (streamed line by line during the run) | *(nothing extra — the spec text is already on stdout via those lines)* |
+| **JSON** | **stderr** (so stdout is not mixed with logs) | **One** pretty-printed JSON object (final positions only) |
 
-**Exit codes**
+**stderr** also carries **errors**: parse failures, missing/unreadable files, file larger than **1 MiB**, unknown flags, and other user-facing failures.
+
+### Optional sibling output file
+
+When the first argument is a **file path**, the CLI also writes:
+
+- **`output.txt`** next to that file for non-JSON input, or
+- **`output.json`** for `.json` input
+
+The file always contains the **final formatted result** only (the same string the CLI would treat as the machine-readable deliverable: full plain-text spec, or the JSON payload). It does **not** duplicate stderr step logs. For **plain text**, the console shows the same story as streamed lines; the file is the **rendered** spec in one blob. For **JSON**, **`output.json`** matches the **stdout** JSON.
+
+### JSON output shape
+
+The JSON formatter outputs a single object with **pretty-printed** indentation (`null, 2`):
+
+- **`zombiesPositions`**: array of `{ "x": number, "y": number }` (zombie id order is preserved in array order from the simulation summary).
+- **`creaturesPositions`**: array of `{ "x": number, "y": number }` for remaining creatures (empty array if none).
+
+Example (structure only):
+
+```json
+{
+  "zombiesPositions": [{ "x": 1, "y": 0 }],
+  "creaturesPositions": []
+}
+```
+
+### Arguments
+
+- **At most one** positional argument: the input file path. Anything starting with `-` is rejected as an unknown flag.
+
+### Exit codes
 
 | Code | Meaning |
 | ---: | --- |
 | **0** | Success: simulation completed. |
 | **1** | User/input error: bad parse, I/O error, file larger than **1 MiB** (see Production considerations). |
 
-Plain-text spec lines (moves, infections, summary) go to **stdout** via output sink adapters—**no** ad-hoc `console.log` for those lines.
+Spec-style lines are written through **`SimulationLogger`** and **`ConsoleOutputSink`** / file sinks — not ad-hoc `console.log` for final delivery.
 
 ---
 
@@ -109,7 +158,7 @@ Use [src/features/input/index.ts](src/features/input/index.ts) as the grouped im
 
 ### SimulationLogger — output port
 
-[shared/logger.ts](src/shared/logger.ts): **`SimulationLogger.writeLine`**. **`ConsoleSimulationLogger`** writes to **stdout**; **`CollectingSimulationLogger`** buffers lines for focused simulation tests.
+[shared/logger.ts](src/shared/logger.ts): **`SimulationLogger.writeLine`**. **`ConsoleSimulationLogger`** accepts an injected writer (defaults to **stdout**). In the CLI, **plain** mode uses stdout for step lines; **JSON** mode routes step lines to **stderr** so stdout stays clean for JSON. **`CollectingSimulationLogger`** buffers lines for tests.
 
 ### Factory — zombies only
 
